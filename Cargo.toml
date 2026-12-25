@@ -1,6 +1,6 @@
 [package]
 name = "pagerduty-sdk"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 description = "Unofficial asynchronous Rust SDK for PagerDuty REST, Events v2, Webhooks v3 and SCIM APIs"
 license = "MIT OR Apache-2.0"

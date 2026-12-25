@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.3.0 (2026-12-25)
+
+### Bug Fixes
+
+- Correct the release line for Cargo feature selection
+  ([#13](https://github.com/JSChronicles/pagerduty-sdk/pull/13),
+  [`910ce28`](https://github.com/JSChronicles/pagerduty-sdk/commit/910ce28cf7a7376c8764fc6bd4838adce8dd9580))
+
+### Breaking Changes
+
+- Consumers using default-features = false must enable full or select the resources they use.
+
+
 ## v0.2.2 (2026-12-25)
 
 Consumers using `default-features = false` must enable `full` or select the
