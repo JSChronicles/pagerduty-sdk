@@ -8,12 +8,12 @@ and start a new session.
 
 ```console
 codex plugin marketplace add .
-codex plugin add coding-best-practices@foundry-rust-template
+codex plugin add coding-best-practices@pagerduty-sdk
 ```
 
 - Use `rust-best-practices` for Rust code, Cargo configuration and tests.
 - Use `github-actions-best-practices` for GitHub workflows.
 - Use `coding-best-practices-router` for mixed or repository-wide work.
 
-Keep CLI argument handling in `src/main.rs` and reusable logic in `src/lib.rs`.
+Keep public SDK exports in `src/lib.rs` and runnable examples in `examples/`.
 Run the [local checks](README.md#local-checks) before handing off changes.

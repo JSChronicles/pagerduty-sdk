@@ -1,38 +1,40 @@
-//! Summaries for regional health events.
+//! Unofficial async client for the PagerDuty REST, SCIM and Events v2 APIs.
+//!
+//! Reuse a client across requests. Collection helpers follow pagination. Deleting a
+//! user requires an explicit call with a single ID.
+//!
+//! ```no_run
+//! use pagerduty_sdk::{Client, Error};
+//!
+//! # async fn inventory() -> Result<(), Error> {
+//! let client = Client::from_env()?;
+//! let users = client.users().list().await?;
+//! println!("{} users", users.len());
+//! # Ok(())
+//! # }
+//! ```
 
-use std::collections::BTreeMap;
+mod client;
+mod config;
+mod error;
+mod events;
+pub mod models;
+mod resources;
+mod rest;
+mod scim;
+mod typed;
 
-/// Counts one event per region name, ignoring surrounding whitespace and blank lines.
-/// Results are ordered by region name.
-///
-/// ```
-/// use foundry_rust_template::count_events;
-///
-/// let counts = count_events("us-east-1\nus-east-1\n");
-/// assert_eq!(counts["us-east-1"], 2);
-/// ```
-pub fn count_events(input: &str) -> BTreeMap<&str, usize> {
-    let mut counts = BTreeMap::new();
-    for region in input.lines().map(str::trim).filter(|line| !line.is_empty()) {
-        *counts.entry(region).or_default() += 1;
-    }
-    counts
-}
+pub use client::{Client, Region};
+pub use config::ClientConfig;
+pub use error::{ApiFailure, Error, FailureKind};
+pub use events::{Alert, Change, EventImage, EventLink, EventResponse, EventsClient, Severity};
+pub use models::{
+    CreateIncidentBody, CreateScheduleBody, CreateServiceBody, Incident, IncidentStatus, Schedule,
+};
+pub use resources::{Collection, EscalationPolicy, Page, Service, Team, User};
+pub use rest::{Rest, RestRequest};
+pub use scim::{Scim, ScimPage, ScimPatch, ScimProfile, ScimUser, ScimUsers};
+pub use typed::{IncidentList, Incidents, TypedRequest, TypedRest};
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ignores_empty_records() {
-        assert!(count_events(" \r\n\t\n").is_empty());
-    }
-
-    #[test]
-    fn groups_trimmed_names() {
-        assert_eq!(
-            count_events(" west \r\neast\nwest"),
-            BTreeMap::from([("east", 1), ("west", 2)])
-        );
-    }
-}
+mod tests;

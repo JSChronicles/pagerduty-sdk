@@ -1,10 +1,33 @@
 [package]
-name = "foundry-rust-template"
+name = "pagerduty-sdk"
 version = "0.1.0"
 edition = "2024"
-description = "A Rust CLI starter that summarizes health events by region"
-license = "MIT"
-publish = false
+description = "Unofficial asynchronous Rust SDK for PagerDuty REST, Events v2 and SCIM APIs"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/JSChronicles/pagerduty-sdk"
+documentation = "https://docs.rs/pagerduty-sdk"
+readme = "README.md"
+keywords = ["pagerduty", "sdk", "async", "incident-management", "scim"]
+categories = ["api-bindings", "asynchronous"]
+publish = ["crates-io"]
+include = ["src/**", "examples/**", "tests/**", "README.md", "LICENSE-APACHE", "LICENSE-MIT", "CHANGELOG.md", "Cargo.lock"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+tracing = ["dep:tracing"]
+
+[dependencies]
+tokio = { version = "1", features = ["time"] }
+tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+httpdate = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,2 +1,2 @@
-[plugins."coding-best-practices@foundry-rust-template"]
+[plugins."coding-best-practices@pagerduty-sdk"]
 enabled = true

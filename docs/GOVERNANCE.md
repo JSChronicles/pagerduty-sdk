@@ -11,6 +11,3 @@ To enable automatic PR labels, create the labels listed in
 [labeler.yml](../.github/labeler.yml), then set the Actions repository variable
 `ENABLE_PR_LABELER` to `true`. The workflow reads branch names and uses the
 base repository configuration.
-
-To distribute this repository as a GitHub template, enable **Template repository**
-in the repository's general settings.

@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "23 14 * * 2"
 
 permissions:
   contents: read
 
 concurrency:
-  group: rust-${{ github.event.pull_request.number || github.ref }}
+  group: rust-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,3 +37,6 @@ jobs:
         run: cargo doc --locked --all-features --no-deps
       - name: Release build
         run: cargo build --locked --release
+      - name: Check PagerDuty schemas and generated REST code
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: node scripts/schemas.mjs check

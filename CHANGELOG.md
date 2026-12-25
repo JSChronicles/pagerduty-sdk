@@ -2,4 +2,13 @@
 
 ## Unreleased
 
-- Added the Rust CLI starter, regional event example, tests and GitHub workflows.
+- Generate REST models and typed requests, including builders and automatic offset and cursor pagination.
+- Add SCIM provisioning, patch, replacement and discovery methods.
+- Add configurable timeouts, user agents, bounded GET retries, error categories and optional tracing.
+- Check upstream schema changes weekly and add opt-in read-only integration tests.
+- Add 477 REST request builders generated from PagerDuty's OpenAPI schema.
+- Support Events v2 trigger, acknowledge, resolve and change events in US and EU regions.
+- Add an async PagerDuty REST client with API key and OAuth authentication.
+- Support user listing, search, lookup and deletion in US and EU accounts.
+- Add SCIM user listing, filtering, one-based pagination, lookup and deletion.
+- List teams, services and escalation policies with offset pagination.

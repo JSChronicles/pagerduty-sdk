@@ -1,7 +1,7 @@
 {
-  "name": "foundry-rust-template",
+  "name": "pagerduty-sdk",
   "interface": {
-    "displayName": "Foundry Rust Template"
+    "displayName": "PagerDuty SDK"
   },
   "plugins": [
     {

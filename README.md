@@ -1,69 +1,215 @@
-# foundry-rust-template
+# pagerduty-sdk
 
-[![Rust CI](https://github.com/JSChronicles/foundry-rust-template/actions/workflows/rust.yaml/badge.svg)](https://github.com/JSChronicles/foundry-rust-template/actions/workflows/rust.yaml)
+[![Rust CI](https://github.com/JSChronicles/pagerduty-sdk/actions/workflows/rust.yaml/badge.svg)](https://github.com/JSChronicles/pagerduty-sdk/actions/workflows/rust.yaml)
 
-<img src="images/logo.png" alt="Foundry" width="80">
+An unofficial asynchronous Rust client for the PagerDuty
+[REST](https://docs.pagerduty.com/developer/api/reference/rest),
+[Events v2](https://docs.pagerduty.com/developer/api/reference/events-v2) and
+[SCIM](https://docs.pagerduty.com/developer/api/reference/scim/users/list-users) APIs.
+Use it in Tokio applications.
 
-A Rust 2024 starter with a command-line application, a small library and no
-third-party crates. The sample counts health events by region using a local
-file. You can run it without cloud credentials.
+## Quick start
 
-## Run the CLI
+Add [pagerduty-sdk](https://crates.io/crates/pagerduty-sdk) to your `Cargo.toml` or run `cargo add pagerduty-sdk`. See the [API documentation](https://docs.rs/pagerduty-sdk).
 
-Install [Rust with rustup](https://rustup.rs/). The [toolchain file](rust-toolchain.toml)
-selects stable Rust with rustfmt and Clippy.
-
-```sh
-cargo run --locked -- regions.txt
+```toml
+[dependencies]
+pagerduty-sdk = "0.1.0"
+tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
-Each nonblank line in [regions.txt](regions.txt) represents one event. The
-program trims surrounding whitespace and prints each region in sorted order.
+Set `PAGERDUTY_API_TOKEN` through your secret manager. The example reads
+from the US API and prints user IDs and names. Keep its output private.
 
-```text
-us-east-1 1
-us-west-2 2
+```rust
+use pagerduty_sdk::{Client, Error};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Error> {
+    let client = Client::from_env()?;
+    for user in client.users().list().await? {
+        println!("{}\t{}", user.id, user.name.as_deref().unwrap_or_default());
+    }
+    Ok(())
+}
 ```
 
-Use `cargo run -- --help` for usage. An unreadable file exits with code 1.
-Missing or extra arguments exit with code 2.
+Run the [read-only example](examples/list_users.rs) with
+`cargo run --locked --example list_users`. It contacts your real account.
+Use `Client::with_region(key, Region::Eu)` for an EU API key or
+`Client::with_bearer(token, region)` for OAuth. Reuse the client across calls.
 
-## Library examples
+## REST operations
 
-Both examples use [count_events](src/lib.rs) directly and run without credentials.
+Choose `client.typed()` for generated Rust request and response types or
+`client.rest()` for raw JSON. Both expose the same 477 operations.
 
-- [Region lookup](examples/region_lookup.rs) counts events from a string and
-  prints zero for a requested region with no events.
-- [Repeated events](examples/repeated_events.rs) embeds the sample file at
-  compile time and prints only regions with more than one event.
+```rust
+use pagerduty_sdk::{CreateIncidentBody, IncidentStatus};
 
-```sh
-cargo run --locked --example region_lookup
-cargo run --locked --example repeated_events
+let incidents = client.incidents().list()
+    .status(IncidentStatus::Triggered)
+    .send().await?;
+let services = client.typed().list_services().all().await?;
+let page = client.typed().list_incidents().query(&[("limit", 10)]).send().await?;
+
+// Prepare a request. Calling send would create a real incident.
+let body = CreateIncidentBody::new("Elevated latency", "SERVICE_ID");
+let request = client.typed().create_incident()
+    .from_email("responder@example.org").body(&body);
 ```
 
-## Rust project files
+Use `.send()` on a generated request to fetch one response. For GET responses
+with one array, `.all()` follows standard `offset`/`more` or `next_cursor` pages
+and collects the results in memory. For multiple arrays specify the field,
+for example `client.rest().list_users().all::<models::User>("users").await?`.
+Use individual requests for specialized pagination such as analytics reports.
 
-| File | What it controls |
-| --- | --- |
-| [Cargo.toml](Cargo.toml) | Package metadata, Rust edition, dependency requirements and lint rules. Edit this file to change project settings. |
-| [Cargo.lock](Cargo.lock) | Exact package versions selected by Cargo. Commit this generated file. Use `--locked` to catch builds that would change it. |
-| [rust-toolchain.toml](rust-toolchain.toml) | The compiler channel and components rustup selects for this directory. This template follows stable Rust with rustfmt and Clippy. |
+Generated types live in `pagerduty_sdk::models`. Fields are optional to
+support partial responses. Use `Default` and the `with_*` setters to build
+objects. Unknown fields are preserved in `extra`. Ambiguous unions and
+unspecified schemas use JSON values. The generated types do not enforce
+all server-side constraints. Use raw JSON for explicit nulls.
 
-## Start a project
+Run `cargo run --locked --example prepare_changes` for an offline preview of
+incident, service and schedule bodies. The [triggered incident example](examples/triggered_incidents.rs)
+reads all matching incidents from your account.
 
-1. Use this template on GitHub or copy its files into a new repository.
-2. Replace `foundry-rust-template` with your package name and
-   `foundry_rust_template` with its underscore form in source and doctests.
-   Update the owner in the badge, issue links and [CODEOWNERS](CODEOWNERS).
-3. Edit the description and license details in [Cargo.toml](Cargo.toml).
-   Run `cargo check` to refresh Cargo.lock and commit it. Publishing is disabled by default.
-4. Replace the example in [main.rs](src/main.rs) and [lib.rs](src/lib.rs),
-   the [library examples](examples/), sample file and [CLI tests](tests/cli.rs). Keep argument parsing and
-   file access in the binary so the library stays easy to test.
-5. Review [security reporting](docs/SECURITY.md) and [repository setup](docs/GOVERNANCE.md).
+### Raw JSON and CSV
+
+`client.rest()` exposes 477 named operations. Each method takes the path
+parameters in URL order. Pass query parameters, a From address or the complete
+JSON body as needed. The request runs only when you call `send().await`.
+
+```rust
+let page = client.rest().list_incidents()
+    .query(&[("statuses[]", "triggered"), ("limit", "10")])
+    .send().await?;
+let alert = client.rest().get_incident_alert("P123", "A123").send().await?;
+```
+
+These builders return a single response as `serde_json::Value`, or JSON null
+for an empty response when using `.send()`.
+Use `.from_email(address)` for the From header and `.json(&body)` for a
+serializable request. For enrichment CSV uploads use `.csv(contents)`.
+When creating an enrichment schema from CSV, include a filename using
+`.query(&[("filename", "teams.csv")])` before `.csv(contents)`.
+PagerDuty validates the required query parameters and request body.
+See the [read-only example](examples/list_incidents.rs) or run
+`cargo doc --no-deps --open` and browse `Rest` for all methods.
+
+## Events API v2
+
+Set `PAGERDUTY_ROUTING_KEY` to an integration routing key. The Events client
+uses a separate connection pool and sends the key in the JSON body.
+Use `EventsClient::with_region(key, Region::Eu)` for an EU integration.
+
+```rust
+let events = EventsClient::from_env()?;
+let alert = Alert::new("Queue stalled", "worker-1", Severity::Error);
+let response = events.trigger(&alert).await?;
+```
+
+Triggering can page responders. Save the returned `response.dedup_key` for
+`events.acknowledge(&key).await` and `events.resolve(&key).await`. You can
+also set `alert.dedup_key` before triggering. To record a deployment use
+`events.change(&Change::new("Deployed v2")).await`. HTTP 202 confirms
+acceptance for processing. The [Events example](examples/events.rs) sends
+a real event only when you supply an action explicitly.
+
+## REST inventory and user cleanup
+
+- `users()`, `teams()`, `services()` and `escalation_policies()` support
+  `list().await` for all pages or `page(offset, limit).await` for a single page.
+  Start at zero and follow `next_offset` until it is absent.
+- `users().search(query).await` may return partial matches. Verify the exact
+  user with `users().get(id).await` before planning a removal.
+- `users().delete(id).await` sends a real deletion request. Keep dry-run
+  planning and approval in the caller. Only a 204 response confirms deletion.
+  Assigned incidents can block removal. Review [PagerDuty offboarding](https://support.pagerduty.com/docs/offboarding).
+- Scoped OAuth needs `users.read` for inventory and `users.write` for deletion.
+  Use a read-only token for routine inventory.
+
+## SCIM user inventory and cleanup
+
+Use the same client and Tokio runtime for both APIs. Run the read-only
+[SCIM example](examples/list_scim_users.rs) with
+`cargo run --locked --example list_scim_users` to list users in your account.
+
+```rust
+let directory = client.scim().users();
+let users = directory.list().await?;
+let matches = directory.filter(r#"userName eq "a@example.org""#).await?;
+```
+
+For discovery, `client.scim()` provides `service_provider_config()`,
+`resource_types()`, `schemas()` and `schema(urn)`. See the
+[read-only discovery example](examples/scim_discovery.rs).
+
+Use `ScimProfile::new(user_name, display_name)` with `directory.create(&profile)`
+or `directory.update(id, &profile)`. Use `directory.patch(id, &operations)`
+with a slice of `ScimPatch` values. Update and patch return `None` for HTTP 204.
+**Setting active to false deletes the PagerDuty user.** Provisioning can
+consume a license. Only send approved changes.
+
+- Pass a SCIM filter expression on `userName` or `externalId`. The SDK URL-encodes it.
+- For one page, call `directory.page(1, 100).await` and follow `next_start_index`.
+  SCIM starts at one. The SDK accepts page sizes from 1 to 100.
+- Verify the SCIM resource with `directory.get(id).await` before removal.
+  Use the returned SCIM `id` for `directory.delete(id).await`. Keep approval
+  in the caller. This sends a real [SCIM deletion request](https://docs.pagerduty.com/developer/api/reference/scim/users/delete-user).
+
+## Request behavior
+
+The US REST base is `https://api.pagerduty.com`. SCIM uses
+`https://api.pagerduty.com/scim/v2` and Events uses `https://events.pagerduty.com/v2`.
+Requests time out after 30 seconds by default. Redirects are disabled.
+Retries are opt-in and limited to GET responses with HTTP 429 or 503.
+
+```rust
+use pagerduty_sdk::{ClientConfig, Region};
+use std::time::Duration;
+
+let client = ClientConfig::default()
+    .timeout(Duration::from_secs(15))
+    .user_agent("inventory/1.0")?
+    .read_retries(2, Duration::from_secs(10))
+    .token(&token, Region::Us)?;
+```
+
+The timeout applies to each attempt. The SDK respects numeric and HTTP-date
+`Retry-After` headers. A delay above the configured maximum or an invalid
+header returns the error immediately. Without the header, delays start at
+one second and double up to 64 seconds. Writes are never retried.
+Use `error.api_failure()` to inspect the failure category, status, optional
+code and retry delay. The optional Cargo feature `tracing` emits debug events
+with status, attempt number and SCIM flag. Install a subscriber in your app.
+Inspect `Error::ScimApi` for HTTP status and optional retry delay.
+For REST and Events errors inspect `Error::Api` for HTTP status, optional numeric code and
+retry delay. After a transport failure during deletion, check the user state
+before deciding whether to retry. Treat returned user data as private.
+
+## Regenerating REST methods
+
+The generated [operations](src/operations.rs), [models](src/model_defs.rs)
+and [typed methods](src/typed_operations.rs) are checked in. Normal builds
+need no schema download or Node.js installation. With Node.js 22+ run
+`node scripts/schemas.mjs check` to compare [the pinned revision](scripts/schema-revision.txt)
+with PagerDuty's REST, SCIM and Events v2 schemas. CI runs this on Tuesdays
+and manual dispatch. Run `node scripts/schemas.mjs update FULL_COMMIT_SHA`
+to update the pin and regenerate REST code. Review SCIM and Events changes
+manually. To regenerate from a local file, run
+`node scripts/generate-rest.mjs path/to/openapiv3.json`.
+When upgrading, review the generated changes and update the expected count
+in `src/rest.rs` and this README.
 
 ## Local checks
+
+The test suite uses a loopback HTTP server and requires no credentials.
+For opt-in read-only checks against a US test account, set
+`PAGERDUTY_TEST_TOKEN` through a secret manager and run
+`cargo test --locked --test live -- --ignored`. These checks require REST
+and SCIM read access. They do not submit events or modify account data.
 
 ```sh
 cargo fmt --all --check
@@ -73,22 +219,17 @@ cargo doc --locked --all-features --no-deps
 cargo build --locked --release
 ```
 
-Run `cargo fmt --all` to apply formatting. The [CI workflow](.github/workflows/rust.yaml)
-also treats rustdoc warnings as errors. To run formatting and Clippy on each
-commit, install [prek](https://github.com/j178/prek) and run these commands
-from the repository root. The hooks are defined in [prek.toml](prek.toml).
+See [contributing](docs/CONTRIBUTING.md) and [security](docs/SECURITY.md).
 
-```sh
-prek install
-prek run --all-files
-```
+## License
 
-Run `cargo test --locked --all-features` separately before opening a pull request.
+PagerDuty SDK is licensed under either of
 
-## Conventions
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or [https://www.apache.org/licenses/LICENSE-2.0](https://www.apache.org/licenses/LICENSE-2.0))
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or [https://opensource.org/licenses/MIT](https://opensource.org/licenses/MIT))
 
-Use `snake_case` for modules and functions, `UpperCamelCase` for types and
-`SCREAMING_SNAKE_CASE` for constants. Use `cargo add` to add dependencies
-and review both manifest and lockfile changes.
+at your option.
 
-[Contributing](docs/CONTRIBUTING.md) · [Support](docs/SUPPORT.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in PagerDuty SDK by you, as defined in the Apache-2.0 license,
+shall be dually licensed as above, without any additional terms or conditions.

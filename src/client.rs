@@ -1,0 +1,237 @@
+use std::{env, time::Duration};
+
+use reqwest::{
+    Method, Response, StatusCode,
+    header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER},
+};
+use serde_json::Value;
+
+use crate::{
+    ClientConfig, Collection, Error, EscalationPolicy, Service, Team, User, config::Retry,
+};
+
+/// PagerDuty account hosting region.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum Region {
+    /// api.pagerduty.com
+    #[default]
+    Us,
+    /// api.eu.pagerduty.com
+    Eu,
+}
+
+/// A reusable HTTP client. Clones share the underlying connection pool.
+#[derive(Clone)]
+pub struct Client {
+    pub(crate) retry: Retry,
+    pub(crate) http: reqwest::Client,
+    pub(crate) origin: String,
+}
+
+impl Client {
+    /// Use an API key with the US REST API.
+    pub fn new(token: &str) -> Result<Self, Error> {
+        Self::with_region(token, Region::Us)
+    }
+
+    /// Read a US API key from `PAGERDUTY_API_TOKEN`.
+    pub fn from_env() -> Result<Self, Error> {
+        Self::new(&env::var("PAGERDUTY_API_TOKEN").map_err(|_| Error::InvalidToken)?)
+    }
+
+    /// Authenticate with a REST API key in the specified region.
+    pub fn with_region(token: &str, region: Region) -> Result<Self, Error> {
+        ClientConfig::default().token(token, region)
+    }
+
+    /// Authenticate with an OAuth access token in the specified region.
+    pub fn with_bearer(token: &str, region: Region) -> Result<Self, Error> {
+        ClientConfig::default().bearer(token, region)
+    }
+
+    pub(crate) fn build(
+        prefix: &str,
+        token: &str,
+        region: Region,
+        config: &ClientConfig,
+    ) -> Result<Self, Error> {
+        if token.is_empty() || !token.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Error::InvalidToken);
+        }
+        let mut auth =
+            HeaderValue::from_str(&format!("{prefix}{token}")).map_err(|_| Error::InvalidToken)?;
+        auth.set_sensitive(true);
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, auth);
+        headers.insert(
+            ACCEPT,
+            HeaderValue::from_static("application/vnd.pagerduty+json;version=2"),
+        );
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        let http = Self::http_client(headers, config)?;
+        let origin = match region {
+            Region::Us => "https://api.pagerduty.com",
+            Region::Eu => "https://api.eu.pagerduty.com",
+        };
+        Ok(Self {
+            retry: config.retry,
+            http,
+            origin: origin.into(),
+        })
+    }
+
+    pub(crate) fn http_client(
+        headers: HeaderMap,
+        config: &ClientConfig,
+    ) -> Result<reqwest::Client, Error> {
+        let builder = reqwest::Client::builder()
+            .user_agent(config.agent.clone())
+            .default_headers(headers)
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .timeout(config.timeout);
+        #[cfg(test)]
+        let builder = builder.no_proxy();
+        builder.build().map_err(Error::transport)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn local(mut self, addr: std::net::SocketAddr) -> Self {
+        assert!(addr.ip().is_loopback());
+        self.origin = format!("http://{addr}");
+        self
+    }
+
+    /// User inventory, lookup and deletion.
+    pub fn users(&self) -> Collection<'_, User> {
+        Collection::new(self, "users")
+    }
+
+    /// Team inventory.
+    pub fn teams(&self) -> Collection<'_, Team> {
+        Collection::new(self, "teams")
+    }
+
+    /// Service inventory.
+    pub fn services(&self) -> Collection<'_, Service> {
+        Collection::new(self, "services")
+    }
+
+    /// Escalation policy inventory.
+    pub fn escalation_policies(&self) -> Collection<'_, EscalationPolicy> {
+        Collection::new(self, "escalation_policies")
+    }
+
+    pub(crate) async fn request(
+        &self,
+        method: Method,
+        path: &str,
+        params: &[(&str, String)],
+        expected: StatusCode,
+    ) -> Result<Response, Error> {
+        let mut request = self.http.request(method, format!("{}/{path}", self.origin));
+        let scim = path.starts_with("scim/");
+        if scim {
+            request = request
+                .header(ACCEPT, "application/scim+json")
+                .header(CONTENT_TYPE, "application/scim+json");
+        }
+        if !params.is_empty() {
+            request = request.query(params);
+        }
+        Self::execute(request, Some(expected), scim, self.retry).await
+    }
+
+    pub(crate) async fn execute(
+        request: reqwest::RequestBuilder,
+        expected: Option<StatusCode>,
+        scim: bool,
+        retry: Retry,
+    ) -> Result<Response, Error> {
+        let (http, request) = request.build_split();
+        let mut request = request.map_err(Error::transport)?;
+        let mut attempt = 0;
+        let response = loop {
+            let next = (attempt < retry.attempts && request.method() == Method::GET)
+                .then(|| request.try_clone())
+                .flatten();
+            let response = http.execute(request).await.map_err(Error::transport)?;
+            #[cfg(feature = "tracing")]
+            tracing::debug!(
+                status = response.status().as_u16(),
+                attempt,
+                scim,
+                "PagerDuty response"
+            );
+            let Some(next) = next else { break response };
+            if !matches!(response.status().as_u16(), 429 | 503) {
+                break response;
+            }
+            let delay = match response.headers().get(RETRY_AFTER) {
+                Some(value) => match retry_delay(value) {
+                    Some(delay) => delay,
+                    None => break response,
+                },
+                None => Duration::from_secs(1 << attempt.min(6)),
+            };
+            if delay > retry.max_delay {
+                break response;
+            }
+            drop(response);
+            tokio::time::sleep(delay).await;
+            request = next;
+            attempt += 1;
+        };
+        let status = response.status();
+        if status.is_success() && expected.is_none_or(|code| status == code) {
+            return Ok(response);
+        }
+        if status.is_success() {
+            return Err(Error::InvalidResponse("unexpected success status"));
+        }
+        let retry_after = response.headers().get(RETRY_AFTER).and_then(retry_delay);
+        if scim {
+            return Err(Error::ScimApi {
+                status: status.as_u16(),
+                retry_after,
+            });
+        }
+        let code = response
+            .json::<Value>()
+            .await
+            .ok()
+            .and_then(|value| value["error"]["code"].as_u64());
+        Err(Error::Api {
+            status: status.as_u16(),
+            code,
+            retry_after,
+        })
+    }
+
+    pub(crate) async fn get(&self, path: &str, params: &[(&str, String)]) -> Result<Value, Error> {
+        self.request(Method::GET, path, params, StatusCode::OK)
+            .await?
+            .json()
+            .await
+            .map_err(|err| {
+                if err.is_decode() {
+                    Error::InvalidResponse("expected a JSON response")
+                } else {
+                    Error::transport(err)
+                }
+            })
+    }
+}
+
+fn retry_delay(header: &HeaderValue) -> Option<Duration> {
+    let value = header.to_str().ok()?;
+    if let Ok(seconds) = value.parse() {
+        return Some(Duration::from_secs(seconds));
+    }
+    Some(
+        httpdate::parse_http_date(value)
+            .ok()?
+            .duration_since(std::time::SystemTime::now())
+            .unwrap_or_default(),
+    )
+}
