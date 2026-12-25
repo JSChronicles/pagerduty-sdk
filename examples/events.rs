@@ -1,4 +1,4 @@
-//! Sends real events. Use a test integration.
+//! Sends events to PagerDuty. Use a test integration.
 use pagerduty_sdk::{Alert, Change, Error, EventsClient, Severity};
 
 #[tokio::main(flavor = "current_thread")]

@@ -55,7 +55,7 @@ for (const [path, entry] of Object.entries(spec.paths)) {
       if (names.length) notes.push(kind + " " + names.join(", "));
     }
     if (body) notes.push(Object.keys(body.content).join(" or "));
-    const doc = notes.filter(Boolean).join(" — ").replace(/\s+/g, " ");
+    const doc = notes.filter(Boolean).join(" · ").replace(/\s+/g, " ");
     lines.push("    " + JSON.stringify(feature) + " " + signature + " " + verb.toUpperCase() +
       " " + JSON.stringify(path) + ", " + header + ", " + JSON.stringify(doc) + ";");
   }

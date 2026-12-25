@@ -155,7 +155,7 @@ impl Collection<'_, User> {
         Ok(user)
     }
 
-    /// Delete one user by ID. This sends a real DELETE request without retries.
+    /// Delete one user by ID. The client sends one DELETE request without retries.
     ///
     /// If the transport fails, check the user's state before retrying.
     pub async fn delete(&self, id: &str) -> Result<(), Error> {
