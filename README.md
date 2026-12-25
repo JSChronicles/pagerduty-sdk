@@ -47,14 +47,8 @@ Use `Client::with_region(key, Region::Eu)` for an EU API key or
 The default `full` feature includes REST, SCIM, Events and Webhooks. Enable
 `tracing` separately.
 
-**Upgrading from 0.2.1 or earlier**
-
-Version 0.2.2 introduced resource feature gates.
-If you use `default-features = false`, enable `full` to retain the API surface
-available through 0.2.1, or select the resources you use. Applications using
-the defaults only need to update the dependency version.
-
-For example, to build only the webhook receiver, use this dependency.
+To build only the webhook receiver, disable the default features and enable
+`webhook-receiver`.
 
 ```toml
 [dependencies.pagerduty-sdk]
