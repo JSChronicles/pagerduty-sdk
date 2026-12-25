@@ -36,5 +36,15 @@ pub use rest::{Rest, RestRequest};
 pub use scim::{Scim, ScimPage, ScimPatch, ScimProfile, ScimUser, ScimUsers};
 pub use typed::{IncidentList, Incidents, TypedRequest, TypedRest};
 
+/// The version of this SDK, as declared in its Cargo manifest.
+///
+/// ```
+/// use pagerduty_sdk::SDK_VERSION;
+///
+/// println!("SDK version: {SDK_VERSION}");
+/// # assert_eq!(SDK_VERSION, env!("CARGO_PKG_VERSION"));
+/// ```
+pub const SDK_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[cfg(test)]
 mod tests;
