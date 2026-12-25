@@ -1,11 +1,13 @@
 use std::marker::PhantomData;
 
+#[cfg(feature = "users")]
 use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
 use crate::{Client, Error};
 
+#[cfg(feature = "users")]
 /// A PagerDuty user. List responses can omit some profile fields.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[non_exhaustive]
@@ -23,6 +25,11 @@ pub struct User {
     pub extra: Map<String, Value>,
 }
 
+#[cfg(any(
+    feature = "services",
+    feature = "teams",
+    feature = "escalation-policies"
+))]
 macro_rules! inventory {
     ($name:ident, $doc:literal) => {
         #[doc = $doc]
@@ -40,8 +47,11 @@ macro_rules! inventory {
     };
 }
 
+#[cfg(feature = "teams")]
 inventory!(Team, "A PagerDuty team.");
+#[cfg(feature = "services")]
 inventory!(Service, "A PagerDuty service.");
+#[cfg(feature = "escalation-policies")]
 inventory!(EscalationPolicy, "A PagerDuty escalation policy.");
 
 /// One offset-based page. A missing next offset marks the end of the list.
@@ -125,17 +135,9 @@ impl<'a, T: DeserializeOwned> Collection<'a, T> {
     }
 }
 
-pub(crate) fn user_path(collection: &str, id: &str) -> Result<String, Error> {
-    if id.is_empty()
-        || !id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-    {
-        return Err(Error::InvalidId);
-    }
-    Ok(format!("{collection}/{id}"))
-}
-
+#[cfg(feature = "users")]
+use crate::client::user_path;
+#[cfg(feature = "users")]
 impl Collection<'_, User> {
     /// Search by name or email. Results can be partial matches.
     pub async fn search(&self, query: &str) -> Result<Vec<User>, Error> {

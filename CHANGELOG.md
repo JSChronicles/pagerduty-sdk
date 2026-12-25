@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Select the REST `Accept` header per operation, including the v3 schedule audit exception.
+- Receive Webhooks v3 with signature verification, typed events, test pings and unknown-event handling.
+- Select API families and REST resources with additive Cargo features. Existing APIs remain enabled by default.
+
 <!-- version list -->
 
 ## v0.2.1 (2026-12-25)

@@ -2,7 +2,7 @@ use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Client, Error, resources::user_path};
+use crate::{Client, Error, client::user_path};
 
 const USERS: &str = "scim/v2/Users";
 
@@ -295,7 +295,7 @@ impl ScimUsers<'_> {
             .header("accept", "application/scim+json")
             .header("content-type", "application/json")
             .json(body);
-        let response = Client::execute(request, None, true, self.0.retry).await?;
+        let response = crate::client::execute(request, None, true, self.0.retry).await?;
         match (id, response.status()) {
             (Some(_), StatusCode::NO_CONTENT) => return Ok(None),
             (Some(_), StatusCode::OK) | (None, StatusCode::CREATED) => {}

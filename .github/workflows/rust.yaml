@@ -31,6 +31,16 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Check standalone features and common combinations
+        shell: bash
+        run: |
+          cargo check --locked --no-default-features --all-targets
+          for features in rest-core users teams services incidents schedules escalation-policies analytics \
+            events scim webhook-subscriptions webhook-receiver webhooks users,teams,scim \
+            incidents,services,schedules events,tracing webhook-receiver,tracing; do
+            cargo check --locked --no-default-features --features "$features" --all-targets
+          done
+          cargo test --locked --no-default-features --features webhook-receiver --test webhooks
       - name: Tests and doctests
         run: cargo test --locked --all-features
       - name: Documentation

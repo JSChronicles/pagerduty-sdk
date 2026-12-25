@@ -2,7 +2,7 @@ use reqwest::{StatusCode, header::HeaderMap};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{Client, Error, Region};
+use crate::{Error, Region};
 
 /// Events v2 sender. Uses a routing key independently of REST authentication.
 #[derive(Clone)]
@@ -170,7 +170,7 @@ impl EventsClient {
             Region::Eu => "https://events.eu.pagerduty.com",
         };
         Ok(Self {
-            http: Client::http_client(HeaderMap::new(), config)?,
+            http: crate::client::http_client(HeaderMap::new(), config)?,
             routing_key: key.into(),
             origin: origin.into(),
         })
@@ -236,7 +236,7 @@ impl EventsClient {
             .http
             .post(format!("{}/v2/{path}", self.origin))
             .json(&body);
-        let response = Client::execute(
+        let response = crate::client::execute(
             request,
             Some(StatusCode::ACCEPTED),
             false,

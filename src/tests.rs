@@ -230,6 +230,36 @@ async fn scim_filter_follows_actual_page_size_and_preserves_attributes() {
 }
 
 #[tokio::test]
+async fn accept_follows_the_operation_even_when_the_url_version_differs() {
+    let (client, server) = fixture(us(), vec!["200 OK|{}"; 5]);
+    client.rest().list_schedules().send().await.unwrap();
+    client.typed().list_schedules_v3().send().await.unwrap();
+    client
+        .rest()
+        .list_schedules_audit_records_v3("S1")
+        .send()
+        .await
+        .unwrap();
+    client.rest().get_templates().send().await.unwrap();
+    client
+        .typed()
+        .list_webhook_subscriptions()
+        .send()
+        .await
+        .unwrap();
+
+    let v2 = "application/vnd.pagerduty+json;version=2";
+    let requests = server.join().unwrap();
+    for (request, expected) in requests.iter().zip([v2, "*/*", v2, "*/*", v2]) {
+        let values: Vec<_> = request
+            .lines()
+            .filter_map(|line| line.strip_prefix("accept: "))
+            .collect();
+        assert_eq!(values, [expected], "{}", request.lines().next().unwrap());
+    }
+}
+
+#[tokio::test]
 async fn scim_and_rest_share_credentials_but_use_distinct_routes() {
     let (client, server) = fixture(
         Client::with_bearer(TOKEN, Region::Eu).unwrap(),

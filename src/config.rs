@@ -1,4 +1,8 @@
-use crate::{Client, Error, EventsClient, Region};
+#[cfg(any(feature = "rest-core", feature = "scim"))]
+use crate::Client;
+#[cfg(feature = "events")]
+use crate::EventsClient;
+use crate::{Error, Region};
 use reqwest::header::HeaderValue;
 use std::time::Duration;
 
@@ -52,16 +56,19 @@ impl ClientConfig {
         self
     }
 
+    #[cfg(any(feature = "rest-core", feature = "scim"))]
     /// Build a REST and SCIM client with an API token.
     pub fn token(&self, token: &str, region: Region) -> Result<Client, Error> {
         Client::build("Token token=", token, region, self)
     }
 
+    #[cfg(any(feature = "rest-core", feature = "scim"))]
     /// Build a REST and SCIM client with an OAuth bearer token.
     pub fn bearer(&self, token: &str, region: Region) -> Result<Client, Error> {
         Client::build("Bearer ", token, region, self)
     }
 
+    #[cfg(feature = "events")]
     /// Build a separate Events client with a routing key.
     pub fn events(&self, key: &str, region: Region) -> Result<EventsClient, Error> {
         EventsClient::build(key, region, self)
