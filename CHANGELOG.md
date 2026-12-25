@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-25
 
 - Generate REST models and typed requests, including builders and automatic offset and cursor pagination.
 - Add SCIM provisioning, patch, replacement and discovery methods.
