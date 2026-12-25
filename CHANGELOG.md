@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/JSChronicles/pagerduty-sdk/compare/v0.1.1...v0.2.0) (2026-12-25)
+
+
+### Features
+
+* expose the SDK version for diagnostics ([ba7f533](https://github.com/JSChronicles/pagerduty-sdk/commit/ba7f533df598372b6368881c1d315f886d8eab30))
+
 ## [0.1.1](https://github.com/JSChronicles/pagerduty-sdk/compare/v0.1.0...v0.1.1) - 2026-12-25
 
 ### Other
