@@ -8,6 +8,15 @@
 
 <!-- version list -->
 
+## v0.2.2 (2026-12-25)
+
+### Features
+
+- Receive Webhooks v3 and select SDK resources with Cargo features
+  ([#12](https://github.com/JSChronicles/pagerduty-sdk/pull/12),
+  [`ac8debc`](https://github.com/JSChronicles/pagerduty-sdk/commit/ac8debc6cfe8672e301b0ca1e8458d345f7cded0))
+
+
 ## v0.2.1 (2026-12-25)
 
 ### Bug Fixes
