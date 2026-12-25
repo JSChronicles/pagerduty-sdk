@@ -11,11 +11,13 @@ The HTTP clients use Tokio. Webhook verification works without an async runtime.
 
 ## Quick start
 
-Add [pagerduty-sdk](https://crates.io/crates/pagerduty-sdk) to your `Cargo.toml` or run `cargo add pagerduty-sdk`. See the [API documentation](https://docs.rs/pagerduty-sdk).
+Run `cargo add pagerduty-sdk` to install the latest release. See
+[crates.io](https://crates.io/crates/pagerduty-sdk) for available releases
+and [docs.rs](https://docs.rs/pagerduty-sdk) for the API reference.
 
 ```toml
 [dependencies]
-pagerduty-sdk = "0.3"
+pagerduty-sdk = "0.3.0"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -54,7 +56,7 @@ For example, to build only the webhook receiver, use this dependency.
 
 ```toml
 [dependencies.pagerduty-sdk]
-version = "0.3"
+version = "0.3.0"
 default-features = false
 features = ["webhook-receiver"]
 ```
@@ -182,6 +184,8 @@ uses a separate connection pool and sends the key in the JSON body.
 Use `EventsClient::with_region(key, Region::Eu)` for an EU integration.
 
 ```rust
+use pagerduty_sdk::{Alert, EventsClient, Severity};
+
 let events = EventsClient::from_env()?;
 let alert = Alert::new("Queue stalled", "worker-1", Severity::Error);
 let response = events.trigger(&alert).await?;
