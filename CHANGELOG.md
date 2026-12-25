@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/JSChronicles/pagerduty-sdk/compare/v0.1.0...v0.1.1) - 2026-12-25
+
+### Other
+
+- use the exact pagerduty-sdk repository name in the license section
+- automate crate releases through Release-plz pull requests
+
 ## [0.1.0] - 2026-12-25
 
 - Generate REST models and typed requests, including builders and automatic offset and cursor pagination.
