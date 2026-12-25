@@ -223,7 +223,7 @@ See [contributing](docs/CONTRIBUTING.md) and [security](docs/SECURITY.md).
 
 ## License
 
-PagerDuty SDK is licensed under either of
+pagerduty-sdk is licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or [https://www.apache.org/licenses/LICENSE-2.0](https://www.apache.org/licenses/LICENSE-2.0))
 - MIT license ([LICENSE-MIT](LICENSE-MIT) or [https://opensource.org/licenses/MIT](https://opensource.org/licenses/MIT))
@@ -231,5 +231,5 @@ PagerDuty SDK is licensed under either of
 at your option.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
-for inclusion in PagerDuty SDK by you, as defined in the Apache-2.0 license,
+for inclusion in pagerduty-sdk by you, as defined in the Apache-2.0 license,
 shall be dually licensed as above, without any additional terms or conditions.
