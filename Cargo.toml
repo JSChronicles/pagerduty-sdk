@@ -2,7 +2,7 @@
 name = "pagerduty-sdk"
 version = "0.2.1"
 edition = "2024"
-description = "Unofficial asynchronous Rust SDK for PagerDuty REST, Events v2 and SCIM APIs"
+description = "Unofficial asynchronous Rust SDK for PagerDuty REST, Events v2, Webhooks v3 and SCIM APIs"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/JSChronicles/pagerduty-sdk"
 documentation = "https://docs.rs/pagerduty-sdk"
@@ -16,18 +16,71 @@ include = ["src/**", "examples/**", "tests/**", "README.md", "LICENSE-APACHE", "
 all-features = true
 
 [features]
+default = ["full"]
+full = ["rest", "scim", "events", "webhooks"]
+rest = ["users", "teams", "services", "escalation-policies", "schedules", "incidents", "analytics", "webhook-subscriptions"]
+rest-core = ["dep:httpdate", "dep:reqwest", "dep:serde", "dep:serde_json", "dep:tokio", "reqwest/query"]
+users = ["rest-core"]
+teams = ["rest-core"]
+services = ["rest-core"]
+escalation-policies = ["rest-core"]
+schedules = ["rest-core"]
+incidents = ["rest-core"]
+analytics = ["rest-core"]
+webhook-subscriptions = ["rest-core"]
+webhooks = ["webhook-receiver", "webhook-subscriptions"]
+webhook-receiver = ["dep:ring", "dep:serde", "dep:serde_json"]
+events = ["dep:httpdate", "dep:reqwest", "dep:serde", "dep:serde_json", "dep:tokio"]
+scim = ["dep:httpdate", "dep:reqwest", "dep:serde", "dep:serde_json", "dep:tokio", "reqwest/query"]
 tracing = ["dep:tracing"]
 
 [dependencies]
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time"], optional = true }
 tracing = { version = "0.1", optional = true, default-features = false, features = ["std"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-httpdate = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+httpdate = { version = "1", optional = true }
+ring = { version = "0.17", optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[[example]]
+name = "events"
+required-features = ["events"]
+
+[[example]]
+name = "list_incidents"
+required-features = ["incidents"]
+
+[[example]]
+name = "list_users"
+required-features = ["users"]
+
+[[example]]
+name = "list_scim_users"
+required-features = ["scim"]
+
+[[example]]
+name = "scim_discovery"
+required-features = ["scim"]
+
+[[example]]
+name = "triggered_incidents"
+required-features = ["incidents"]
+
+[[example]]
+name = "prepare_changes"
+required-features = ["incidents", "services", "schedules"]
+
+[[example]]
+name = "receive_webhook"
+required-features = ["webhook-receiver"]
+
+[[test]]
+name = "live"
+required-features = ["scim", "incidents", "users"]

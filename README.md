@@ -4,9 +4,10 @@
 
 An unofficial asynchronous Rust client for the PagerDuty
 [REST](https://docs.pagerduty.com/developer/api/reference/rest),
-[Events v2](https://docs.pagerduty.com/developer/api/reference/events-v2) and
+[Events v2](https://docs.pagerduty.com/developer/api/reference/events-v2),
+[Webhooks v3](https://docs.pagerduty.com/developer/webhooks-overview) and
 [SCIM](https://docs.pagerduty.com/developer/api/reference/scim/users/list-users) APIs.
-Use it in Tokio applications.
+The HTTP clients use Tokio. Webhook verification works without an async runtime.
 
 ## Quick start
 
@@ -39,7 +40,77 @@ Run the [read-only example](examples/list_users.rs) with
 Use `Client::with_region(key, Region::Eu)` for an EU API key or
 `Client::with_bearer(token, region)` for OAuth. Reuse the client across calls.
 
+## Cargo features
+
+The default `full` feature includes REST, SCIM, Events and Webhooks. Enable
+`tracing` separately. To build only the receiver from this checkout, use
+the following dependency in a neighboring application.
+
+```toml
+[dependencies.pagerduty-sdk]
+path = "../pagerduty-sdk"
+default-features = false
+features = ["webhook-receiver"]
+```
+
+| Feature | Includes |
+| --- | --- |
+| `rest` | All REST resources and webhook subscription management |
+| `rest-core` | Shared REST client, request builders and abilities endpoints |
+| `users`, `teams`, `incidents`, `services`, `schedules`, `escalation-policies`, `analytics` | Each selects its REST paths and dependent models, including both schedule API versions for `schedules` |
+| `scim` | SCIM user and discovery operations |
+| `events` | Events v2 sender |
+| `webhook-receiver` | Webhooks v3 payloads, routing and verification without an HTTP client |
+| `webhook-subscriptions` | REST subscription management, test pings and webhook OAuth clients |
+| `webhooks` | Receiver and subscription management together |
+| `tracing` | Optional diagnostics alongside a selected API |
+
+Features combine additively. For example, `features = ["users", "teams", "scim"]`
+selects user and team inventory plus provisioning. REST features follow the
+top-level URL resource. Use `rest` for resources without a separate flag.
+With all defaults disabled and no features selected, only `SDK_VERSION` is exported.
+
+## Webhooks v3
+
+Use `client.typed().list_webhook_subscriptions().all().await?` to list
+subscriptions. Store the signing secret returned on creation in your secret
+manager. Use a separate verifier per subscription. Your HTTP handler supplies
+the original body bytes and the `X-PagerDuty-Signature` header.
+
+```rust
+use pagerduty_sdk::{WebhookEvent, WebhookVerifier};
+
+let verifier = WebhookVerifier::new(signing_secret)?;
+let delivery = verifier.verify_and_parse(raw_body, signature_header)?;
+match delivery.event {
+    WebhookEvent::IncidentTriggered(incident) => {
+        // Use delivery.id to deduplicate before applying side effects.
+        let incident_id = incident.id.as_deref();
+    }
+    WebhookEvent::Ping(_) => { /* subscription test */ }
+    WebhookEvent::Unknown { .. } => { /* future event type */ }
+    _ => {}
+}
+```
+
+Verification checks the [v1 HMAC-SHA256 signature](https://docs.pagerduty.com/developer/verifying-webhook-signatures)
+before parsing and accepts any matching v1 entry during secret rotation.
+Do not reformat JSON or normalize whitespace before verification. A valid
+signature does not prevent replay. Keep a persistent record of processed
+event IDs and acknowledge successful deliveries from your HTTP handler.
+Use `Webhook::parse_unverified` only with trusted input.
+
+The [receiver example](examples/receive_webhook.rs) reads a single delivery
+from stdin with `PAGERDUTY_WEBHOOK_SECRET` and `PAGERDUTY_WEBHOOK_SIGNATURE`
+in the environment. It starts no server. Run it with
+`cargo run --locked --no-default-features --features webhook-receiver --example receive_webhook`.
+
 ## REST operations
+
+The SDK selects `Accept` from the OpenAPI definition for each operation.
+For example, [listing v3 schedules](https://docs.pagerduty.com/developer/api/reference/rest/schedules_v3/list-schedules-v3)
+uses reqwest's default `*/*`, while [listing v3 schedule audit records](https://docs.pagerduty.com/developer/api/reference/rest/schedules_v3/list-schedules-audit-records-v3)
+uses `application/vnd.pagerduty+json;version=2`.
 
 Choose `client.typed()` for generated Rust request and response types or
 `client.rest()` for raw JSON. Both expose the same 477 operations.

@@ -1,4 +1,6 @@
-use crate::{Client, Error, Incident, IncidentStatus, Rest, RestRequest, models};
+use crate::{Client, Error, Rest, RestRequest, models};
+#[cfg(feature = "incidents")]
+use crate::{Incident, IncidentStatus};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::marker::PhantomData;
@@ -12,6 +14,7 @@ impl Client {
         TypedRest(self.rest())
     }
 
+    #[cfg(feature = "incidents")]
     /// Incident inventory with typed filtering.
     pub fn incidents(&self) -> Incidents<'_> {
         Incidents(self)
@@ -59,9 +62,10 @@ impl<R: DeserializeOwned, B: Serialize, I: DeserializeOwned> TypedRequest<R, B, 
 }
 
 macro_rules! typed_operations {
-    ($($name:ident($($arg:ident),*) $response:ty, $body:ty, $item:ty, $key:literal;)*) => {
+    ($($gate:literal $name:ident($($arg:ident),*) $response:ty, $body:ty, $item:ty, $key:literal;)*) => {
         impl TypedRest<'_> {
             $(
+                #[cfg(feature=$gate)]
                 #[doc = concat!("Typed equivalent of [Rest::", stringify!($name), "].")]
                 pub fn $name(&self, $($arg: &str),*) -> TypedRequest<$response,$body,$item> {
                     TypedRequest {
@@ -76,9 +80,11 @@ macro_rules! typed_operations {
 }
 include!("typed_operations.rs");
 
+#[cfg(feature = "incidents")]
 /// Incident operations.
 pub struct Incidents<'a>(&'a Client);
 
+#[cfg(feature = "incidents")]
 impl Incidents<'_> {
     /// Start a paginated incident search.
     pub fn list(&self) -> IncidentList {
@@ -86,10 +92,12 @@ impl Incidents<'_> {
     }
 }
 
+#[cfg(feature = "incidents")]
 /// A paginated incident search.
 #[must_use]
 pub struct IncidentList(RestRequest);
 
+#[cfg(feature = "incidents")]
 impl IncidentList {
     /// Include this incident status. May be repeated.
     pub fn status(mut self, status: IncidentStatus) -> Self {

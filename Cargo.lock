@@ -572,6 +572,7 @@ version = "0.2.1"
 dependencies = [
  "httpdate",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "tokio",

@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+#[cfg(feature = "incidents")]
 /// Lifecycle status of a REST incident.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -12,8 +13,9 @@ pub enum IncidentStatus {
 }
 
 macro_rules! models {
-    ($($name:ident { $($field:ident $setter:ident: $ty:ty => $key:literal,)* })*) => {
+    ($(#[$gate:meta] $name:ident { $($field:ident $setter:ident: $ty:ty => $key:literal,)* })*) => {
         $(
+            #[$gate]
             #[derive(Default, Clone, Deserialize, Serialize)]
             #[non_exhaustive]
             pub struct $name {
@@ -25,12 +27,14 @@ macro_rules! models {
                 pub extra: Map<String, Value>,
             }
 
+            #[$gate]
             impl std::fmt::Debug for $name {
                 fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                     f.debug_struct(stringify!($name)).finish_non_exhaustive()
                 }
             }
 
+            #[$gate]
             impl $name {
                 $(
                     #[must_use]
@@ -45,6 +49,7 @@ macro_rules! models {
 }
 include!("model_defs.rs");
 
+#[cfg(feature = "incidents")]
 impl CreateIncidentBody {
     /// Construct a new incident on the given service.
     pub fn new(title: &str, service_id: &str) -> Self {
@@ -60,6 +65,7 @@ impl CreateIncidentBody {
     }
 }
 
+#[cfg(feature = "services")]
 impl CreateServiceBody {
     /// Construct a service assigned to an escalation policy.
     pub fn new(name: &str, policy_id: &str) -> Self {
@@ -75,6 +81,7 @@ impl CreateServiceBody {
     }
 }
 
+#[cfg(feature = "schedules")]
 impl CreateScheduleBody {
     /// Construct a schedule with its rotation layers.
     pub fn new(name: &str, zone: &str, layers: Vec<ScheduleLayer>) -> Self {

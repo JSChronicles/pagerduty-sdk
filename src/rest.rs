@@ -1,4 +1,7 @@
-use reqwest::{Method, RequestBuilder, Url, header::CONTENT_TYPE};
+use reqwest::{
+    Method, RequestBuilder, Url,
+    header::{ACCEPT, CONTENT_TYPE},
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -20,7 +23,13 @@ impl Client {
 pub struct RestRequest(Result<RequestBuilder, Error>, crate::config::Retry);
 
 impl RestRequest {
-    fn new(client: &Client, method: Method, path: &str, args: &[&str]) -> Self {
+    fn new(
+        client: &Client,
+        method: Method,
+        path: &str,
+        args: &[&str],
+        accept: Option<&'static str>,
+    ) -> Self {
         let Ok(mut url) = Url::parse(&client.origin) else {
             return Self(
                 Err(Error::InvalidResponse("invalid API origin")),
@@ -49,7 +58,11 @@ impl RestRequest {
                 }
             }
         }
-        Self(Ok(client.http.request(method, url)), client.retry)
+        let mut request = client.http.request(method, url);
+        if let Some(value) = accept {
+            request = request.header(ACCEPT, value);
+        }
+        Self(Ok(request), client.retry)
     }
 
     /// Append query parameters. Use pairs to repeat keys such as `statuses[]`.
@@ -82,7 +95,7 @@ impl RestRequest {
     /// Send once. Returns the complete JSON response or null for an empty body.
     /// Non-success statuses return [Error::Api].
     pub async fn send(self) -> Result<Value, Error> {
-        let response = Client::execute(self.0?, None, false, self.1).await?;
+        let response = crate::client::execute(self.0?, None, false, self.1).await?;
         let bytes = response.bytes().await.map_err(Error::transport)?;
         if bytes.is_empty() {
             return Ok(Value::Null);
@@ -93,12 +106,13 @@ impl RestRequest {
 }
 
 macro_rules! operations {
-    ($($name:ident($($arg:ident),*) $method:ident $path:literal, $doc:literal;)*) => {
+    ($($gate:literal $name:ident($($arg:ident),*) $method:ident $path:literal, $accept:expr, $doc:literal;)*) => {
         impl Rest<'_> {
             $(
+                #[cfg(feature=$gate)]
                 #[doc = concat!("`", stringify!($method), " ", $path, "` ", $doc)]
                 pub fn $name(&self, $($arg: &str),*) -> RestRequest {
-                    RestRequest::new(self.0, Method::$method, $path, &[$($arg),*])
+                    RestRequest::new(self.0, Method::$method, $path, &[$($arg),*], $accept)
                 }
             )*
         }
@@ -110,9 +124,13 @@ macro_rules! operations {
             let rest = client.rest();
             let mut count = 0;
             $(
-                check_route(rest.$name($(stringify!($arg)),*), stringify!($method), $path);
-                count += 1;
+                #[cfg(feature=$gate)] {
+                    check_route(rest.$name($(stringify!($arg)),*), stringify!($method), $path, $accept);
+                    count += 1;
+                }
             )*
+            assert_eq!(count, 0 $(+ usize::from(cfg!(feature=$gate)))*);
+            #[cfg(feature="rest")]
             assert_eq!(count, 477);
         }
     }
@@ -121,13 +139,18 @@ macro_rules! operations {
 include!("operations.rs");
 
 #[cfg(test)]
-fn check_route(request: RestRequest, verb: &str, template: &str) {
+fn check_route(request: RestRequest, verb: &str, template: &str, accept: Option<&str>) {
     let request = request.0.unwrap().build().unwrap();
     let path = template
         .replace("{type}", "session_type")
         .replace(['{', '}'], "");
     assert_eq!(request.method(), verb);
     assert_eq!(request.url().path(), path);
+    assert_eq!(
+        request.headers().get(ACCEPT).map(|v| v.to_str().unwrap()),
+        accept,
+        "{verb} {path}"
+    );
 }
 
 impl RestRequest {
