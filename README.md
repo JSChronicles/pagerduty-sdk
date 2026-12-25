@@ -14,7 +14,7 @@ Add [pagerduty-sdk](https://crates.io/crates/pagerduty-sdk) to your `Cargo.toml`
 
 ```toml
 [dependencies]
-pagerduty-sdk = "0.1.0"
+pagerduty-sdk = "0.2"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
