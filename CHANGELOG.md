@@ -1,20 +1,18 @@
 # Changelog
 
-## Unreleased
-
-- Select the REST `Accept` header per operation, including the v3 schedule audit exception.
-- Receive Webhooks v3 with signature verification, typed events, test pings and unknown-event handling.
-- Select API families and REST resources with additive Cargo features. Existing APIs remain enabled by default.
-
 <!-- version list -->
 
 ## v0.2.2 (2026-12-25)
+
+Consumers using `default-features = false` must enable `full` or select the
+resources they use. This change first shipped in 0.2.2.
 
 ### Features
 
 - Receive Webhooks v3 and select SDK resources with Cargo features
   ([#12](https://github.com/JSChronicles/pagerduty-sdk/pull/12),
   [`ac8debc`](https://github.com/JSChronicles/pagerduty-sdk/commit/ac8debc6cfe8672e301b0ca1e8458d345f7cded0))
+- Select the REST `Accept` header per operation, including the v3 schedule audit exception.
 
 
 ## v0.2.1 (2026-12-25)

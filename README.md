@@ -15,7 +15,7 @@ Add [pagerduty-sdk](https://crates.io/crates/pagerduty-sdk) to your `Cargo.toml`
 
 ```toml
 [dependencies]
-pagerduty-sdk = "0.2"
+pagerduty-sdk = "0.3"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -43,12 +43,18 @@ Use `Client::with_region(key, Region::Eu)` for an EU API key or
 ## Cargo features
 
 The default `full` feature includes REST, SCIM, Events and Webhooks. Enable
-`tracing` separately. To build only the receiver from this checkout, use
-the following dependency in a neighboring application.
+`tracing` separately.
+
+**Upgrading from 0.2** — Version 0.2.2 introduced resource feature gates.
+If you use `default-features = false`, enable `full` to retain the API surface
+available through 0.2.1, or select the resources you use. Applications using
+the defaults only need to update the dependency version.
+
+For example, to build only the webhook receiver, use this dependency.
 
 ```toml
 [dependencies.pagerduty-sdk]
-path = "../pagerduty-sdk"
+version = "0.3"
 default-features = false
 features = ["webhook-receiver"]
 ```
@@ -266,8 +272,8 @@ The generated [operations](src/operations.rs), [models](src/model_defs.rs)
 and [typed methods](src/typed_operations.rs) are checked in. Normal builds
 need no schema download or Node.js installation. With Node.js 22+ run
 `node scripts/schemas.mjs check` to compare [the pinned revision](scripts/schema-revision.txt)
-with PagerDuty's REST, SCIM and Events v2 schemas. CI runs this on Tuesdays
-and manual dispatch. Run `node scripts/schemas.mjs update FULL_COMMIT_SHA`
+with PagerDuty's REST, SCIM and Events v2 schemas. The Rust workflow checks
+schemas only on manual runs. Run `node scripts/schemas.mjs update FULL_COMMIT_SHA`
 to update the pin and regenerate REST code. Review SCIM and Events changes
 manually. To regenerate from a local file, run
 `node scripts/generate-rest.mjs path/to/openapiv3.json`.
