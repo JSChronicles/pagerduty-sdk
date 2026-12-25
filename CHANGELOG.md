@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/JSChronicles/pagerduty-sdk/compare/v0.2.0...v0.2.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* point the PagerDuty SDK installation example at the 0.2 release line ([#6](https://github.com/JSChronicles/pagerduty-sdk/issues/6)) ([67f0ba1](https://github.com/JSChronicles/pagerduty-sdk/commit/67f0ba106e935a769ecad138be27042c8419e583))
+
 ## [0.2.0](https://github.com/JSChronicles/pagerduty-sdk/compare/v0.1.1...v0.2.0) (2026-12-25)
 
 
