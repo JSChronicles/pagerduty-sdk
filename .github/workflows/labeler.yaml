@@ -1,9 +1,8 @@
 name: PR Labeler
 
 on:
-  workflow_run:
-    workflows: [Rust]
-    types: [requested]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -11,28 +10,10 @@ permissions:
 
 jobs:
   labeler:
-    if: github.event.workflow_run.event == 'pull_request' && vars.ENABLE_PR_LABELER == 'true'
+    if: vars.ENABLE_PR_LABELER == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Fork runs can have an empty pull_requests list. Match the live PR
-      # using GitHub metadata only, without checking out code or reading artifacts.
-      - name: Find the open PR for this revision
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
-          HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
-            -f state=open -f head="$HEAD_OWNER:$HEAD_BRANCH" |
-            jq -r 'first(.[] | select((.head.repo.id | tostring) == env.HEAD_REPO_ID
-              and .head.ref == env.HEAD_BRANCH and .head.sha == env.HEAD_SHA) | .number) // empty')
-          echo "number=$number" >> "$GITHUB_OUTPUT"
       - uses: actions/labeler@v7.0.0
-        if: steps.pr.outputs.number != ''
         with:
-          pr-number: ${{ steps.pr.outputs.number }}
           sync-labels: false
