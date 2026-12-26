@@ -258,10 +258,10 @@ let client = ClientConfig::default()
     .token(&token, Region::Us)?;
 ```
 
-The timeout applies to each attempt. The SDK respects numeric and HTTP-date
-`Retry-After` headers. A delay above the configured maximum or an invalid
-header returns the error immediately. Without the header, delays start at
-one second and double up to 64 seconds. Writes are never retried.
+The timeout applies to each attempt. The SDK accepts seconds or an HTTP date
+in `Retry-After`. It returns the error immediately if the delay exceeds the
+configured maximum or the header is invalid or repeated. Without the header,
+delays start at one second and double up to 64 seconds. Writes are never retried.
 Use `error.api_failure()` to inspect the failure category, status, optional
 code and retry delay. The optional Cargo feature `tracing` emits debug events
 with status, attempt number and SCIM flag. Install a subscriber in your app.
