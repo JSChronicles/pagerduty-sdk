@@ -138,6 +138,51 @@ macro_rules! operations {
 
 include!("operations.rs");
 
+#[cfg(all(test, feature = "users"))]
+#[test]
+fn regional_request_urls() {
+    use crate::{ClientConfig, Endpoint};
+    let config = ClientConfig::default();
+    for (client, origin) in [
+        (
+            config.token("fixture", Endpoint::Us),
+            "https://api.pagerduty.com",
+        ),
+        (
+            config.bearer("fixture", Endpoint::Eu),
+            "https://api.eu.pagerduty.com",
+        ),
+        (
+            config.token(
+                "fixture",
+                Endpoint::custom("https://API.example.org:8443/").unwrap(),
+            ),
+            "https://api.example.org:8443",
+        ),
+        (
+            config.bearer("fixture", Endpoint::custom("https://[::1]:8443").unwrap()),
+            "https://[::1]:8443",
+        ),
+    ] {
+        let client = client.unwrap();
+        let rest = client.rest();
+        let check = |request: RestRequest, path: &str| {
+            let request = request.0.unwrap().build().unwrap();
+            assert_eq!(request.url().as_str(), format!("{origin}{path}"));
+        };
+        check(
+            rest.get_user("a/b?#").query(&[("query", "a+b &")]),
+            "/users/a%2Fb%3F%23?query=a%2Bb+%26",
+        );
+        #[cfg(feature = "teams")]
+        check(rest.list_teams(), "/teams");
+        #[cfg(feature = "services")]
+        check(rest.list_services(), "/services");
+        #[cfg(feature = "escalation-policies")]
+        check(rest.list_escalation_policies(), "/escalation_policies");
+    }
+}
+
 #[cfg(test)]
 fn check_route(request: RestRequest, verb: &str, template: &str, accept: Option<&str>) {
     let request = request.0.unwrap().build().unwrap();

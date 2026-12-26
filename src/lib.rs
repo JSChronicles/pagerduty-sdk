@@ -43,10 +43,10 @@ mod typed;
 #[cfg(feature = "webhook-receiver")]
 pub mod webhooks;
 
-#[cfg(any(feature = "rest-core", feature = "scim"))]
-pub use client::Client;
-#[cfg(any(feature = "events", feature = "scim", feature = "rest-core"))]
+#[cfg(feature = "events")]
 pub use client::Region;
+#[cfg(any(feature = "rest-core", feature = "scim"))]
+pub use client::{Client, Endpoint};
 #[cfg(any(feature = "events", feature = "scim", feature = "rest-core"))]
 pub use config::ClientConfig;
 #[cfg(any(feature = "events", feature = "scim", feature = "rest-core"))]

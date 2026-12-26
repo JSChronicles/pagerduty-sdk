@@ -39,8 +39,32 @@ async fn main() -> Result<(), Error> {
 
 Run the [read-only example](examples/list_users.rs) with
 `cargo run --locked --example list_users`. It lists users in your PagerDuty account.
-Use `Client::with_region(key, Region::Eu)` for an EU API key or
-`Client::with_bearer(token, region)` for OAuth. Reuse the client across calls.
+Use `Client::with_endpoint(key, Endpoint::Eu)` for an EU API key or
+`Client::with_bearer(token, endpoint)` for OAuth. Reuse the client across calls.
+
+### REST endpoints
+
+When migrating from 0.3.1, replace `Region::Us` and `Region::Eu` in REST and
+SCIM calls with `Endpoint::Us` and `Endpoint::Eu`. Rename `Client::with_region`
+to `Client::with_endpoint`. Events still uses `Region`.
+
+For another region, supply the HTTPS origin provided for your account.
+Only use an origin you trust to receive your credentials. The SDK checks
+the URL syntax but cannot verify that PagerDuty operates the host.
+
+```rust
+use pagerduty_sdk::{ClientConfig, Endpoint};
+
+let config = ClientConfig::default();
+let origin = "https://api.example.org:8443/"; // Replace with your trusted origin.
+let api = config.token(&api_key, Endpoint::custom(origin)?)?;
+let oauth = config.bearer(&access_token, Endpoint::custom(origin)?)?;
+```
+
+The port and trailing slash are optional. Credentials in the URL, non-root
+paths, queries and fragments return `Error::InvalidConfig` without a regional
+fallback. REST and SCIM on this client share the origin, including retries and
+pagination. Redirects are never followed. Events clients remain separate.
 
 ## Cargo features
 
@@ -244,14 +268,14 @@ Requests time out after 30 seconds by default. Redirects are disabled.
 Retries are opt-in and limited to GET responses with HTTP 429 or 503.
 
 ```rust
-use pagerduty_sdk::{ClientConfig, Region};
+use pagerduty_sdk::{ClientConfig, Endpoint};
 use std::time::Duration;
 
 let client = ClientConfig::default()
     .timeout(Duration::from_secs(15))
     .user_agent("inventory/1.0")?
     .read_retries(2, Duration::from_secs(10))
-    .token(&token, Region::Us)?;
+    .token(&token, Endpoint::Us)?;
 ```
 
 The timeout applies to each attempt. The SDK accepts seconds or an HTTP date
