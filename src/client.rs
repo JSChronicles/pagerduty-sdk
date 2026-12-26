@@ -1,12 +1,12 @@
 #[cfg(any(feature = "rest-core", feature = "scim"))]
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 #[cfg(any(feature = "rest-core", feature = "scim"))]
 use std::env;
 use std::time::Duration;
 
 use reqwest::{
     Method, Response, StatusCode,
-    header::{HeaderMap, HeaderValue, RETRY_AFTER},
+    header::{HeaderMap, RETRY_AFTER},
 };
 use serde_json::Value;
 
@@ -227,11 +227,9 @@ pub(crate) async fn execute(
         if !matches!(response.status().as_u16(), 429 | 503) {
             break response;
         }
-        let delay = match response.headers().get(RETRY_AFTER) {
-            Some(value) => match retry_delay(value) {
-                Some(delay) => delay,
-                None => break response,
-            },
+        let delay = match retry_delay(response.headers()) {
+            Some(delay) => delay,
+            None if response.headers().contains_key(RETRY_AFTER) => break response,
             None => Duration::from_secs(1 << attempt.min(6)),
         };
         if delay > retry.max_delay {
@@ -249,7 +247,7 @@ pub(crate) async fn execute(
     if status.is_success() {
         return Err(Error::InvalidResponse("unexpected success status"));
     }
-    let retry_after = response.headers().get(RETRY_AFTER).and_then(retry_delay);
+    let retry_after = retry_delay(response.headers());
     if scim {
         return Err(Error::ScimApi {
             status: status.as_u16(),
@@ -268,10 +266,14 @@ pub(crate) async fn execute(
     })
 }
 
-fn retry_delay(header: &HeaderValue) -> Option<Duration> {
-    let value = header.to_str().ok()?;
-    if let Ok(seconds) = value.parse() {
-        return Some(Duration::from_secs(seconds));
+fn retry_delay(headers: &HeaderMap) -> Option<Duration> {
+    let mut values = headers.get_all(RETRY_AFTER).iter();
+    let value = values.next()?.to_str().ok()?;
+    if values.next().is_some() {
+        return None;
+    }
+    if value.bytes().all(|b| b.is_ascii_digit()) {
+        return value.parse().ok().map(Duration::from_secs);
     }
     Some(
         httpdate::parse_http_date(value)

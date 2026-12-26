@@ -568,6 +568,30 @@ async fn typed_writes_and_enrichment_csv_match_wire_format() {
 }
 
 #[tokio::test]
+async fn invalid_retry_after_does_not_replay_reads() {
+    for response in [
+        "429 Too Many Requests\r\nRetry-After: 0\r\nRetry-After: 600|{}",
+        "429 Too Many Requests\r\nRetry-After: +0|{}",
+    ] {
+        let cfg = ClientConfig::default().read_retries(1, Duration::from_secs(1));
+        let (client, server) = fixture(cfg.bearer(TOKEN, Region::Us).unwrap(), vec![response]);
+        let error = client.users().list().await.unwrap_err();
+        assert!(
+            matches!(
+                error,
+                Error::Api {
+                    status: 429,
+                    retry_after: None,
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+        assert_eq!(server.join().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
 async fn configured_retries_are_bounded_and_never_repeat_writes() {
     let cfg = ClientConfig::default()
         .user_agent("test-agent")
