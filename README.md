@@ -38,7 +38,7 @@ async fn main() -> Result<(), Error> {
 ```
 
 Run the [read-only example](examples/list_users.rs) with
-`cargo run --locked --example list_users`. It contacts your real account.
+`cargo run --locked --example list_users`. It lists users in your PagerDuty account.
 Use `Client::with_region(key, Region::Eu)` for an EU API key or
 `Client::with_bearer(token, region)` for OAuth. Reuse the client across calls.
 
@@ -47,12 +47,8 @@ Use `Client::with_region(key, Region::Eu)` for an EU API key or
 The default `full` feature includes REST, SCIM, Events and Webhooks. Enable
 `tracing` separately.
 
-**Upgrading from 0.2** — Version 0.2.2 introduced resource feature gates.
-If you use `default-features = false`, enable `full` to retain the API surface
-available through 0.2.1, or select the resources you use. Applications using
-the defaults only need to update the dependency version.
-
-For example, to build only the webhook receiver, use this dependency.
+To build only the webhook receiver, disable the default features and enable
+`webhook-receiver`.
 
 ```toml
 [dependencies.pagerduty-sdk]
@@ -132,7 +128,7 @@ let incidents = client.incidents().list()
 let services = client.typed().list_services().all().await?;
 let page = client.typed().list_incidents().query(&[("limit", 10)]).send().await?;
 
-// Prepare a request. Calling send would create a real incident.
+// Prepare the request. Calling send() would create an incident in PagerDuty.
 let body = CreateIncidentBody::new("Elevated latency", "SERVICE_ID");
 let request = client.typed().create_incident()
     .from_email("responder@example.org").body(&body);
@@ -196,7 +192,7 @@ Triggering can page responders. Save the returned `response.dedup_key` for
 also set `alert.dedup_key` before triggering. To record a deployment use
 `events.change(&Change::new("Deployed v2")).await`. HTTP 202 confirms
 acceptance for processing. The [Events example](examples/events.rs) sends
-a real event only when you supply an action explicitly.
+an event to PagerDuty only when you specify an action.
 
 ## REST inventory and user cleanup
 
@@ -205,7 +201,7 @@ a real event only when you supply an action explicitly.
   Start at zero and follow `next_offset` until it is absent.
 - `users().search(query).await` may return partial matches. Verify the exact
   user with `users().get(id).await` before planning a removal.
-- `users().delete(id).await` sends a real deletion request. Keep dry-run
+- `users().delete(id).await` requests deletion immediately. Keep dry-run
   planning and approval in the caller. Only a 204 response confirms deletion.
   Assigned incidents can block removal. Review [PagerDuty offboarding](https://support.pagerduty.com/docs/offboarding).
 - Scoped OAuth needs `users.read` for inventory and `users.write` for deletion.
@@ -238,7 +234,7 @@ consume a license. Only send approved changes.
   SCIM starts at one. The SDK accepts page sizes from 1 to 100.
 - Verify the SCIM resource with `directory.get(id).await` before removal.
   Use the returned SCIM `id` for `directory.delete(id).await`. Keep approval
-  in the caller. This sends a real [SCIM deletion request](https://docs.pagerduty.com/developer/api/reference/scim/users/delete-user).
+  in the caller. This sends a [SCIM deletion request](https://docs.pagerduty.com/developer/api/reference/scim/users/delete-user).
 
 ## Request behavior
 
