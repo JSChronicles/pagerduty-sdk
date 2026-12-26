@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.3.1 (2026-12-26)
+
+### Bug Fixes
+
+- Preserve server errors for invalid or repeated Retry-After headers
+  ([#16](https://github.com/JSChronicles/pagerduty-sdk/pull/16),
+  [`19c98d5`](https://github.com/JSChronicles/pagerduty-sdk/commit/19c98d56e7eb52cc555c961846ed1aa6acf532e5))
+
+
 ## v0.3.0 (2026-12-25)
 
 ### Bug Fixes
