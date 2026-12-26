@@ -17,7 +17,7 @@ and [docs.rs](https://docs.rs/pagerduty-sdk) for the API reference.
 
 ```toml
 [dependencies]
-pagerduty-sdk = "0.3.1"
+pagerduty-sdk = "0.4.0"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -76,7 +76,7 @@ To build only the webhook receiver, disable the default features and enable
 
 ```toml
 [dependencies.pagerduty-sdk]
-version = "0.3.1"
+version = "0.4.0"
 default-features = false
 features = ["webhook-receiver"]
 ```

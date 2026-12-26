@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.4.0 (2026-12-26)
+
+### Features
+
+- Support custom HTTPS endpoints for REST and SCIM
+  ([#18](https://github.com/JSChronicles/pagerduty-sdk/pull/18),
+  [`8bb9cba`](https://github.com/JSChronicles/pagerduty-sdk/commit/8bb9cbadddfca6b994c1dfb22c3102152cdff19d))
+
+### Breaking Changes
+
+- Replace Region with Endpoint for REST and SCIM and rename Client::with_region to
+  Client::with_endpoint. Events still uses Region.
+
+
 ## v0.3.1 (2026-12-26)
 
 ### Bug Fixes
