@@ -53,6 +53,56 @@ fn us() -> Client {
 }
 
 #[tokio::test]
+async fn custom_origin_retries_and_pages_ignore_foreign_destinations() {
+    let config = ClientConfig::default().read_retries(1, Duration::ZERO);
+    let origin = "https://api.example.org:8443/";
+    for (client, auth) in [
+        (
+            config.token(TOKEN, Endpoint::custom(origin).unwrap()),
+            "Token token=fixture-only",
+        ),
+        (
+            config.bearer(TOKEN, Endpoint::custom(origin).unwrap()),
+            "Bearer fixture-only",
+        ),
+    ] {
+        let (client, server) = fixture(
+            client.unwrap(),
+            vec![
+                "503 Unavailable\r\nRetry-After: 0\r\nLocation: http://127.0.0.1:1/other|{}",
+                "200 OK\r\nLink: <http://127.0.0.1:1/other>; rel=next|{\"users\":[1],\"next_cursor\":\"http://127.0.0.1:1/other?a=b&c=d\"}",
+                r#"200 OK|{"users":[2],"next":"http://127.0.0.1:1/other"}"#,
+                "307 Temporary Redirect\r\nLocation: http://127.0.0.1:1/other|",
+            ],
+        );
+        let users = client
+            .rest()
+            .list_users()
+            .all::<u32>("users")
+            .await
+            .unwrap();
+        assert_eq!(users, [1, 2]);
+        assert!(matches!(
+            client.users().list().await,
+            Err(Error::Api { status: 307, .. })
+        ));
+        let requests = server.join().unwrap();
+        assert!(requests[0].starts_with("GET /users HTTP"));
+        assert_eq!(requests[0], requests[1]);
+        assert!(requests[2].starts_with(
+            "GET /users?cursor=http%3A%2F%2F127.0.0.1%3A1%2Fother%3Fa%3Db%26c%3Dd HTTP"
+        ));
+        for request in requests {
+            assert!(request.contains(&format!("authorization: {auth}\r\n")));
+            assert!(request.contains(&format!(
+                "host: {}\r\n",
+                client.origin.strip_prefix("http://").unwrap()
+            )));
+        }
+    }
+}
+
+#[tokio::test]
 async fn search_paginates_with_server_limit_and_escaped_query() {
     let (client, server) = fixture(
         us(),
@@ -77,7 +127,7 @@ async fn search_paginates_with_server_limit_and_escaped_query() {
 #[tokio::test]
 async fn lookup_and_explicit_delete_use_the_same_id() {
     let (client, server) = fixture(
-        Client::with_bearer(TOKEN, Region::Eu).unwrap(),
+        Client::with_bearer(TOKEN, Endpoint::Eu).unwrap(),
         vec![
             r#"200 OK|{"user":{"id":"P1","name":"Example"}}"#,
             "204 No Content|",
@@ -262,7 +312,7 @@ async fn accept_follows_the_operation_even_when_the_url_version_differs() {
 #[tokio::test]
 async fn scim_and_rest_share_credentials_but_use_distinct_routes() {
     let (client, server) = fixture(
-        Client::with_bearer(TOKEN, Region::Eu).unwrap(),
+        Client::with_bearer(TOKEN, Endpoint::Eu).unwrap(),
         vec![
             r#"200 OK|{"startIndex":1,"totalResults":1,"Resources":[{"id":"S1"}]}"#,
             r#"200 OK|{"id":"S1","displayName":"Pat"}"#,
@@ -574,7 +624,7 @@ async fn invalid_retry_after_does_not_replay_reads() {
         "429 Too Many Requests\r\nRetry-After: +0|{}",
     ] {
         let cfg = ClientConfig::default().read_retries(1, Duration::from_secs(1));
-        let (client, server) = fixture(cfg.bearer(TOKEN, Region::Us).unwrap(), vec![response]);
+        let (client, server) = fixture(cfg.bearer(TOKEN, Endpoint::Us).unwrap(), vec![response]);
         let error = client.users().list().await.unwrap_err();
         assert!(
             matches!(
@@ -600,7 +650,7 @@ async fn configured_retries_are_bounded_and_never_repeat_writes() {
         .read_retries(1, Duration::from_secs(1));
     let limited = "429 Too Many Requests\r\nRetry-After: 0|{}";
     let (client, server) = fixture(
-        cfg.bearer(TOKEN, Region::Us).unwrap(),
+        cfg.bearer(TOKEN, Endpoint::Us).unwrap(),
         vec![
             limited,
             "200 OK|{}",

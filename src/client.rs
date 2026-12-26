@@ -27,13 +27,14 @@ use crate::Team;
 use crate::User;
 use crate::{ClientConfig, Error, config::Retry};
 
-/// PagerDuty account hosting region.
+#[cfg(feature = "events")]
+/// PagerDuty Events hosting region.
 #[derive(Clone, Copy, Debug, Default)]
 pub enum Region {
-    /// api.pagerduty.com
+    /// events.pagerduty.com
     #[default]
     Us,
-    /// api.eu.pagerduty.com
+    /// events.eu.pagerduty.com
     Eu,
 }
 
@@ -50,7 +51,7 @@ pub struct Client {
 impl Client {
     /// Use an API key with the US REST API.
     pub fn new(token: &str) -> Result<Self, Error> {
-        Self::with_region(token, Region::Us)
+        Self::with_endpoint(token, Endpoint::Us)
     }
 
     /// Read a US API key from `PAGERDUTY_API_TOKEN`.
@@ -58,20 +59,20 @@ impl Client {
         Self::new(&env::var("PAGERDUTY_API_TOKEN").map_err(|_| Error::InvalidToken)?)
     }
 
-    /// Authenticate with a REST API key in the specified region.
-    pub fn with_region(token: &str, region: Region) -> Result<Self, Error> {
-        ClientConfig::default().token(token, region)
+    /// Authenticate with a REST API key at the specified endpoint.
+    pub fn with_endpoint(token: &str, endpoint: Endpoint) -> Result<Self, Error> {
+        ClientConfig::default().token(token, endpoint)
     }
 
-    /// Authenticate with an OAuth access token in the specified region.
-    pub fn with_bearer(token: &str, region: Region) -> Result<Self, Error> {
-        ClientConfig::default().bearer(token, region)
+    /// Authenticate with an OAuth access token at the specified endpoint.
+    pub fn with_bearer(token: &str, endpoint: Endpoint) -> Result<Self, Error> {
+        ClientConfig::default().bearer(token, endpoint)
     }
 
     pub(crate) fn build(
         prefix: &str,
         token: &str,
-        region: Region,
+        endpoint: Endpoint,
         config: &ClientConfig,
     ) -> Result<Self, Error> {
         if token.is_empty() || !token.bytes().all(|b| b.is_ascii_graphic()) {
@@ -84,14 +85,10 @@ impl Client {
         headers.insert(AUTHORIZATION, auth);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         let http = http_client(headers, config)?;
-        let origin = match region {
-            Region::Us => "https://api.pagerduty.com",
-            Region::Eu => "https://api.eu.pagerduty.com",
-        };
         Ok(Self {
             retry: config.retry,
             http,
-            origin: origin.into(),
+            origin: endpoint.0.into_owned(),
         })
     }
 
@@ -184,6 +181,52 @@ impl Client {
                     Error::transport(err)
                 }
             })
+    }
+}
+
+#[cfg(any(feature = "rest-core", feature = "scim"))]
+/// A trusted REST and SCIM destination. Defaults to the US endpoint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Endpoint(std::borrow::Cow<'static, str>);
+
+#[cfg(any(feature = "rest-core", feature = "scim"))]
+impl Default for Endpoint {
+    fn default() -> Self {
+        Self::Us
+    }
+}
+
+#[cfg(any(feature = "rest-core", feature = "scim"))]
+#[allow(non_upper_case_globals)] // Match the spelling of Region::Us and Region::Eu.
+impl Endpoint {
+    /// US REST and SCIM API.
+    pub const Us: Self = Self(std::borrow::Cow::Borrowed("https://api.pagerduty.com"));
+    /// EU REST and SCIM API.
+    pub const Eu: Self = Self(std::borrow::Cow::Borrowed("https://api.eu.pagerduty.com"));
+
+    /// Use a trusted HTTPS origin. This host receives the client's credentials.
+    /// Validation checks syntax only, not ownership of the host.
+    ///
+    /// # Errors
+    /// Returns [Error::InvalidConfig] for invalid origins, including credentials,
+    /// non-root paths, queries and fragments. A port and trailing slash are optional.
+    pub fn custom(origin: &str) -> Result<Self, Error> {
+        // URL parsing can erase empty userinfo, whitespace and dot segments.
+        // Check the original authority before normalizing the host and port.
+        let (scheme, authority) = origin.split_once("://").ok_or(Error::InvalidConfig)?;
+        let authority = authority.strip_suffix('/').unwrap_or(authority);
+        if !scheme.eq_ignore_ascii_case("https")
+            || authority.is_empty()
+            || authority.ends_with(':')
+            || authority.contains(['/', '\\', '@', '?', '#'])
+            || authority
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(Error::InvalidConfig);
+        }
+        let url = reqwest::Url::parse(origin).map_err(|_| Error::InvalidConfig)?;
+        Ok(Self(url.origin().ascii_serialization().into()))
     }
 }
 
